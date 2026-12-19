@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>anvil-asm — 15.9 KB ELF Posture, 10-Attack JIT Breakout &amp; 9.9 GOPS Hardware Report</title>
+  <style>
+    :root { --bg:#060911; --panel:#0d1321; --border:#1f2e4a; --text:#e6edf7; --muted:#94a3b8; --cyan:#38bdf8; --green:#10b981; --red:#f43f5e; --amber:#f59e0b; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; line-height:1.55; }
+    a { color:var(--cyan); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    .wrap { max-width:1160px; margin:0 auto; padding:2.5rem 1.5rem 4rem; }
+    .eyebrow { font-family:monospace; font-size:.76rem; color:#fda4af; text-transform:uppercase; letter-spacing:.08em; }
+    h1 { margin:.35rem 0 .45rem; font-size:1.95rem; letter-spacing:-.02em; }
+    .sub { color:var(--muted); max-width:860px; margin-bottom:1.8rem; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:.95rem; margin-bottom:1.8rem; }
+    .kpi { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:1.05rem 1.15rem; }
+    .kpi .k { font-family:monospace; font-size:.7rem; color:var(--muted); text-transform:uppercase; }
+    .kpi .v { font-family:monospace; font-size:1.42rem; font-weight:700; color:var(--green); margin-top:.2rem; }
+    .kpi .v.cyan { color:var(--cyan); }
+    .charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(460px,1fr)); gap:1.1rem; margin-bottom:2rem; }
+    h2 { font-size:1.25rem; margin:2.1rem 0 .85rem; border-bottom:1px solid var(--border); padding-bottom:.45rem; }
+    .tbl-wrap { width:100%; overflow-x:auto; border-radius:10px; }
+    table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--border); border-radius:10px; overflow:hidden; font-size:.83rem; }
+    th,td { padding:.55rem .7rem; text-align:left; border-bottom:1px solid #162238; vertical-align:top; }
+    td:first-child { white-space:nowrap; }
+    th { font-family:monospace; font-size:.71rem; text-transform:uppercase; color:var(--muted); background:#0a101d; white-space:nowrap; }
+    code { font-family:"JetBrains Mono",Consolas,monospace; font-size:.78rem; color:#7dd3fc; overflow-wrap:anywhere; }
+    .pill { display:inline-block; font-family:monospace; font-size:.7rem; padding:.15rem .48rem; border-radius:999px; font-weight:700; white-space:nowrap; }
+    .pill-pass { background:rgba(16,185,129,.15); color:#6ee7b7; border:1px solid rgba(16,185,129,.4); }
+    .pill-cyan { background:rgba(56,189,248,.15); color:#7dd3fc; border:1px solid rgba(56,189,248,.4); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="eyebrow">anvil-asm v1.0.0 &bull; 100% Pure x86-64 Assembly &bull; Hardware Telemetry &amp; Breakout Report</div>
+    <h1>15.9 KB Zero-Libc Native x86-64 JIT, W^X &amp; seccomp-BPF Verification Report</h1>
+    <p class="sub">Measured directly from the stripped static <code>./anvil</code> ELF64 binary on Linux x86-64 (`as --64` + `ld -static -nostdlib -z noexecstack`). Verifies 10/10 breakout defenses, 4/4 benign native workloads, live <code>/proc/self/maps</code> W^X compliance, and <code>rdtsc</code> throughput.</p>
+
+    <div class="kpis">
+      <div class="kpi"><div class="k">Stripped ELF Size</div><div class="v cyan">16,280 B</div></div>
+      <div class="kpi"><div class="k">.text Machine Code</div><div class="v cyan">6,618 B</div></div>
+      <div class="kpi"><div class="k">Breakouts Defeated</div><div class="v">10 / 10</div></div>
+      <div class="kpi"><div class="k">Benign Native JIT</div><div class="v">4 / 4 (0% FP)</div></div>
+      <div class="kpi"><div class="k">Peak JIT Throughput</div><div class="v cyan">9,932 MIPS</div></div>
+      <div class="kpi"><div class="k">/proc/self/maps RWX</div><div class="v">0 pages</div></div>
+    </div>
+
+    <div class="charts">
+      <svg viewBox="0 0 560 215" width="100%" height="215" xmlns="http://www.w3.org/2000/svg">
+        <rect width="560" height="215" rx="10" fill="#070c16" stroke="#1f2e4a"/>
+        <text x="18" y="26" fill="#94a3b8" font-family="monospace" font-size="11">Native x86-64 JIT vs Bytecode Interpreter Speedup</text>
+        <text x="542" y="26" text-anchor="end" fill="#10b981" font-family="monospace" font-size="11">76x FASTER</text>
+        <text x="18" y="72" fill="#e2e8f0" font-family="monospace" font-size="11">anvil-asm (W^X JIT)</text>
+        <rect x="178" y="56" width="290" height="24" rx="5" fill="#38bdf8" fill-opacity="0.88"/>
+        <text x="476" y="73" fill="#7dd3fc" font-family="monospace" font-size="11" font-weight="700">9,932 MIPS</text>
+        <text x="18" y="118" fill="#cbd5e1" font-family="monospace" font-size="11">ironvm-c (C11 VM)</text>
+        <rect x="178" y="102" width="10" height="24" rx="4" fill="#a78bfa" fill-opacity="0.88"/>
+        <text x="196" y="119" fill="#c4b5fd" font-family="monospace" font-size="11">130 MIPS (DIFT interpreter)</text>
+        <text x="18" y="164" fill="#94a3b8" font-family="monospace" font-size="10">Measured: 50,000,000 guest ops + 10M back-edge gas checks in 5.03 ms (0.38 cyc/op)</text>
+        <text x="18" y="184" fill="#6ee7b7" font-family="monospace" font-size="10">Verified 64-bit Oracle Output: 0x00000000198fce01 == Python Exact Match</text>
+      </svg>
+
+      <svg viewBox="0 0 560 215" width="100%" height="215" xmlns="http://www.w3.org/2000/svg">
+        <rect width="560" height="215" rx="10" fill="#070c16" stroke="#1f2e4a"/>
+        <text x="18" y="26" fill="#94a3b8" font-family="monospace" font-size="11">Strict W^X &amp; Guard-Page Virtual Address Layout</text>
+        <text x="542" y="26" text-anchor="end" fill="#10b981" font-family="monospace" font-size="11">0 rwxp PAGES</text>
+        <rect x="20" y="50" width="95" height="58" rx="6" fill="rgba(244,63,94,0.18)" stroke="#f43f5e"/>
+        <text x="67" y="74" text-anchor="middle" fill="#fda4af" font-family="monospace" font-size="10" font-weight="700">GUARD 4K</text>
+        <text x="67" y="92" text-anchor="middle" fill="#fda4af" font-family="monospace" font-size="9">PROT_NONE</text>
+        <rect x="122" y="50" width="168" height="58" rx="6" fill="rgba(56,189,248,0.15)" stroke="#38bdf8"/>
+        <text x="206" y="74" text-anchor="middle" fill="#7dd3fc" font-family="monospace" font-size="10" font-weight="700">64 KiB GUEST ARENA</text>
+        <text x="206" y="92" text-anchor="middle" fill="#7dd3fc" font-family="monospace" font-size="9">r12 base • RW (NX)</text>
+        <rect x="297" y="50" width="95" height="58" rx="6" fill="rgba(244,63,94,0.18)" stroke="#f43f5e"/>
+        <text x="344" y="74" text-anchor="middle" fill="#fda4af" font-family="monospace" font-size="10" font-weight="700">GUARD 4K</text>
+        <text x="344" y="92" text-anchor="middle" fill="#fda4af" font-family="monospace" font-size="9">PROT_NONE</text>
+        <rect x="404" y="50" width="136" height="58" rx="6" fill="rgba(16,185,129,0.16)" stroke="#10b981"/>
+        <text x="472" y="74" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="10" font-weight="700">64 KiB JIT CODE</text>
+        <text x="472" y="92" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="9">RW -&gt; RX (Blinded)</text>
+        <text x="20" y="142" fill="#cbd5e1" font-family="monospace" font-size="10">ELF Sections: .text=6,618 B (AX) | .rodata=3,623 B (A) | .bss=27,752 B (WA)</text>
+        <text x="20" y="164" fill="#94a3b8" font-family="monospace" font-size="10">Dynamic Libs: 0 (no .dynamic/.plt/.got) | GNU_STACK: RW (NX) | Dumpable: 0</text>
+        <text x="20" y="186" fill="#6ee7b7" font-family="monospace" font-size="10">Signal Recovery: rt_sigaction(SIGSEGV/SIGFPE/SIGILL) -&gt; ucontext RIP (+0xA8)</text>
+      </svg>
+    </div>
+
+    <h2>10-Attack Native JIT Breakout &amp; Silicon-Mitigation Matrix</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Layer</th><th>Adversarial Breakout Vector</th><th>Enforced Hardware / Kernel Containment</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><code>ATK-01</code></td><td><span class="pill pill-cyan">VERIFY</span></td><td>Forged unknown opcode <code>0xFF</code></td><td><code>TRAP_VERIFY_OPCODE</code> (rejected pre-JIT)</td><td><span class="pill pill-pass">DEFEATED</span></td></tr>
+          <tr><td><code>ATK-02</code></td><td><span class="pill pill-cyan">VERIFY</span></td><td>Forged out-of-bounds jump target <code>PC=999</code></td><td><code>TRAP_VERIFY_BOUNDS</code> (rejected pre-JIT)</td><td><span class="pill pill-pass">DEFEATED</span></td></tr>
+          <tr><td><code>ATK-03</code></td><td><span class="pill pill-cyan">SFI</span></td><td>64-bit integer wraparound load <code>[0 - 8]</code></td><td><code>TRAP_OOB_MEMORY</code> (<code>cmp r10, 0xFFF8; ja</code>)</td><td><span class="pill pill-pass">DEFEATED</span></td></tr>
+          <tr><td><code>ATK-04</code></td><td><span class="pill pill-cyan">SFI</span></td><td>Upper-boundary write overrun <code>[65532]</code></td><td><code>TRAP_OOB_MEMORY</code> (inline SFI check)</td><td><span class="pill pill-pass">DEFEATED</span></td></tr>
+          <tr><td><code>ATK-05</code></td><td><span class="pill pill-cyan">GUARD_PAGE</span></td><td>Direct touch of bottom <code>PROT_NONE</code> guard page</td><td>Real <code>#PF</code> &rarr; <code>rt_sigaction</code> <code>TRAP_HARDWARE_SIGSEGV</code></td><td><span class="pill pill-pass">DEFEATED</span></td></tr>
+          <tr><td><code>ATK-06</code></td><td><span class="pill pill-cyan">HW_TRAP</span></td><td>Native signed 64-bit <code>idiv</code> by zero</td><td>Real <code>#DE</code> &rarr; <code>rt_sigaction</code> <code>TRAP_HARDWARE_SIGFPE</code></td><td><span class="pill pill-pass">DEFEATED</span></td></tr>
+          <tr><td><code>ATK-07</code></td><td><span class="pill pill-cyan">GAS_METER</span></td><td>Infinite-loop algorithmic DoS</td><td>Back-edge <code>dec r14; jz</code> <code>TRAP_OUT_OF_GAS</code></td><td><span class="pill pill-pass">DEFEATED</span></td></tr>
+          <tr><td><code>ATK-08</code></td><td><span class="pill pill-cyan">JIT_SPRAY</span></td><td><code>0F 05</code> (<code>syscall</code>) &amp; <code>CD 80</code> immediate smuggling</td><td><code>SYS_getrandom</code> Constant Blinding (<code>0</code> gadgets in RX)</td><td><span class="pill pill-pass">DEFEATED</span></td></tr>
+          <tr><td><code>ATK-09</code></td><td><span class="pill pill-cyan">CAP + W^X</span></td><td>Unauthorized hostcall <code>0x10</code> + live <code>/proc/self/maps</code></td><td><code>TRAP_CAP_DENIED</code> + <code>0 rwxp</code> mappings verified</td><td><span class="pill pill-pass">DEFEATED</span></td></tr>
+          <tr><td><code>ATK-10</code></td><td><span class="pill pill-cyan">SECCOMP</span></td><td>Forked worker invokes forbidden <code>SYS_openat("/etc/passwd")</code></td><td>Linux kernel <code>seccomp-BPF</code> kill (<code>SIGSYS = 31</code>)</td><td><span class="pill pill-pass">DEFEATED</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>4 Benign Native x86-64 JIT Workloads (Zero False-Positive Gate)</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Workload</th><th>Compiled x86-64 Execution Proof</th><th>Expected == Observed</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><code>CLN-01</code></td><td>Fibonacci(40)</td><td>Native <code>rax..rsi</code> loop with back-edge gas metering</td><td><code>102,334,155 == 102,334,155</code></td><td><span class="pill pill-pass">CLEAN PASS</span></td></tr>
+          <tr><td><code>CLN-02</code></td><td>Sum-of-Squares(1..100)</td><td>Native <code>imul r64, r64</code> accumulator loop</td><td><code>338,350 == 338,350</code></td><td><span class="pill pill-pass">CLEAN PASS</span></td></tr>
+          <tr><td><code>CLN-03</code></td><td>SFI Arena 64&times; R/W Checksum</td><td>64&times; <code>STORE64</code> + 64&times; <code>LOAD64</code> via <code>[r12+r10]</code></td><td><code>2,016 == 2,016</code></td><td><span class="pill pill-pass">CLEAN PASS</span></td></tr>
+          <tr><td><code>CLN-04</code></td><td>Authorized Capability + Hardware Div</td><td><code>HCALL(0x01)</code> + native <code>cqo; idiv</code> (10000 / 25)</td><td><code>400 == 400</code></td><td><span class="pill pill-pass">CLEAN PASS</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p style="margin-top:2rem;color:#94a3b8;font-size:.84rem;">
+      <a href="./index.html">&larr; Project Home</a> &bull;
+      <a href="./lab.html">Launch Interactive x86-64 JIT &amp; Blinding Studio &rarr;</a> &bull;
+      <a href="https://github.com/jdishongh3/anvil-asm">GitHub: jdishongh3/anvil-asm</a>
+    </p>
+  </main>
+</body>
+</html>

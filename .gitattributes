@@ -1,0 +1,4 @@
+# Classify repository strictly by its pure x86-64 Assembly source code.
+src/*.s linguist-language=Assembly
+docs/** linguist-documentation
+Makefile linguist-documentation

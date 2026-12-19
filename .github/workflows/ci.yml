@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  assemble-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble & statically link pure x86-64 JIT binary (zero libc)
+        run: |
+          make clean
+          make anvil
+          file ./anvil
+      - name: Verify ELF security posture (0 libc, NX stack, 0 RWX) & live /proc/self/maps W^X audit
+        run: make verify-elf
+      - name: Run self-test & 10-attack native JIT breakout + seccomp-BPF chaos suite
+        run: |
+          ./anvil selftest
+          ./anvil chaos
+      - name: Run live JIT-spray constant-blinding compiler dump & rdtsc Giga-Op benchmark
+        run: |
+          ./anvil compile
+          ./anvil bench

@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Anvil JIT Studio — Interactive x86-64 Machine-Code Compiler &amp; Constant-Blinding Workbench</title>
+  <style>
+    :root {
+      --bg:#060911; --panel:#0d1321; --panel2:#131c31; --border:#1f2e4a;
+      --text:#e6edf7; --muted:#94a3b8; --cyan:#38bdf8; --green:#10b981; --amber:#f59e0b; --red:#f43f5e;
+      --mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
+      --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); line-height:1.5; }
+    a { color:var(--cyan); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    .topbar { border-bottom:1px solid var(--border); background:#090e1a; padding:.9rem 1.5rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.8rem; }
+    .brand { font-family:var(--mono); font-weight:700; font-size:.95rem; color:#fda4af; }
+    .navlinks { display:flex; gap:1.1rem; font-family:var(--mono); font-size:.8rem; }
+    .wrap { max-width:1280px; margin:0 auto; padding:1.6rem 1.4rem 3.5rem; }
+    h1 { margin:.2rem 0 .35rem; font-size:1.65rem; letter-spacing:-.02em; }
+    .sub { color:var(--muted); font-size:.92rem; margin:0 0 1.35rem; max-width:940px; }
+    .layout { display:grid; grid-template-columns:340px 1fr; gap:1.2rem; align-items:start; }
+    @media (max-width: 960px) { .layout { grid-template-columns:1fr; } }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:1.1rem 1.2rem; margin-bottom:1rem; }
+    .card-title { font-family:var(--mono); font-size:.75rem; text-transform:uppercase; letter-spacing:.07em; color:var(--cyan); margin:0 0 .75rem; display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+    .presets { display:grid; gap:.42rem; max-height:540px; overflow-y:auto; padding-right:.2rem; }
+    .preset-btn { text-align:left; background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:.52rem .68rem; cursor:pointer; font-size:.79rem; }
+    .preset-btn:hover, .preset-btn.active { border-color:var(--cyan); background:#172542; }
+    .pid { font-family:var(--mono); font-size:.7rem; font-weight:700; margin-right:.38rem; }
+    .pid-atk { color:var(--red); }
+    .pid-cln { color:var(--green); }
+    .pdesc { display:block; color:var(--muted); font-size:.71rem; margin-top:.12rem; }
+    .controls { display:flex; flex-wrap:wrap; align-items:center; gap:.8rem; margin-bottom:.9rem; }
+    .toggle { display:inline-flex; align-items:center; gap:.45rem; font-family:var(--mono); font-size:.8rem; cursor:pointer; background:#080e1a; border:1px solid var(--border); padding:.45rem .8rem; border-radius:8px; }
+    .btn { cursor:pointer; font-family:var(--mono); font-size:.78rem; padding:.48rem .88rem; border-radius:8px; border:1px solid rgba(56,189,248,.55); background:rgba(56,189,248,.16); color:var(--cyan); font-weight:700; }
+    .btn:hover { background:rgba(56,189,248,.26); }
+    .vbar { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:.7rem; margin-bottom:1rem; }
+    .vbox { background:#080e1a; border:1px solid var(--border); border-radius:10px; padding:.72rem .88rem; }
+    .vbox .k { font-family:var(--mono); font-size:.67rem; color:var(--muted); text-transform:uppercase; }
+    .vbox .v { font-family:var(--mono); font-size:1rem; font-weight:700; margin-top:.2rem; }
+    .v-ok { color:var(--green); }
+    .v-red { color:var(--red); }
+    .v-cyan { color:var(--cyan); }
+    .split { display:grid; grid-template-columns:1fr 1.25fr; gap:.9rem; }
+    @media (max-width: 820px) { .split { grid-template-columns:1fr; } }
+    pre { margin:0; background:#05080f; border:1px solid #192640; border-radius:8px; padding:.8rem; font-family:var(--mono); font-size:.77rem; color:#cbd5e1; overflow-x:auto; line-height:1.55; }
+    .hex-strip { display:flex; flex-wrap:wrap; gap:4px; background:#05080f; border:1px solid #192640; border-radius:8px; padding:.7rem; font-family:var(--mono); font-size:.76rem; }
+    .hb { padding:2px 5px; border-radius:4px; background:#101b30; color:#cbd5e1; border:1px solid #1f3152; }
+    .hb.gadget { background:rgba(244,63,94,.28); border-color:#f43f5e; color:#fecdd3; font-weight:700; }
+    .hb.blind { background:rgba(16,185,129,.18); border-color:#10b981; color:#6ee7b7; }
+    .mem-bar { display:grid; grid-template-columns:1fr 2fr 1fr 1.6fr; gap:.5rem; font-family:var(--mono); font-size:.73rem; }
+    .mem-seg { border-radius:8px; padding:.6rem .65rem; text-align:center; border:1px solid; }
+    .seg-guard { background:rgba(244,63,94,.14); border-color:rgba(244,63,94,.5); color:#fda4af; }
+    .seg-arena { background:rgba(56,189,248,.13); border-color:rgba(56,189,248,.5); color:#7dd3fc; }
+    .seg-jit { background:rgba(16,185,129,.14); border-color:rgba(16,185,129,.5); color:#6ee7b7; }
+    .seg-hit { box-shadow:0 0 0 2px #f43f5e; background:rgba(244,63,94,.3); }
+    .asm-line { display:block; }
+    .asm-sfi { color:#fbbf24; }
+    .asm-gas { color:#c4b5fd; }
+    .asm-blind { color:#6ee7b7; }
+    .asm-bad { color:#fda4af; font-weight:700; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">anvil-asm // Interactive Native x86-64 JIT &amp; Constant-Blinding Studio</div>
+    <nav class="navlinks">
+      <a href="./index.html">Home</a>
+      <a href="./report.html">10-Attack Hardware Report</a>
+      <a href="https://github.com/jdishongh3/anvil-asm">GitHub Repo</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <h1>Live x86-64 JIT Codegen, Constant Blinding &amp; Silicon Fault-Recovery Lab</h1>
+    <p class="sub">
+      Mirrors <code>src/verify.s</code>, <code>src/jit.s</code>, <code>src/codescan.s</code>, and <code>src/fault.s</code> directly in your browser. Select <strong>ATK-08 (JIT-Spray)</strong> and toggle <strong>SYS_getrandom Constant Blinding</strong> ON/OFF to watch real <code>0f 05</code> (<code>syscall</code>) and <code>cd 80</code> (<code>int 0x80</code>) gadget bytes appear and vanish inside the emitted x86-64 machine code!
+    </p>
+
+    <div class="layout">
+      <aside>
+        <div class="card">
+          <div class="card-title"><span>AnvilIR Programs</span><span style="color:var(--muted)">10 ATK / 4 CLN</span></div>
+          <div class="presets" id="presetList"></div>
+        </div>
+      </aside>
+
+      <section>
+        <div class="card">
+          <div class="controls">
+            <label class="toggle">
+              <input type="checkbox" id="blindToggle" checked />
+              <span>SYS_getrandom Constant Blinding</span>
+            </label>
+            <button type="button" class="btn" id="rerollBtn">Re-Roll XOR Cookie</button>
+            <span style="font-family:var(--mono);font-size:.76rem;color:var(--muted)" id="cookieLbl">Cookie K = 0x00000000</span>
+          </div>
+
+          <div class="vbar">
+            <div class="vbox"><div class="k">Containment Verdict</div><div class="v" id="vStatus">—</div></div>
+            <div class="vbox"><div class="k">Pre-Exec Gadget Scan</div><div class="v" id="vGadgets">0 gadgets</div></div>
+            <div class="vbox"><div class="k">Emitted Native x86-64</div><div class="v v-cyan" id="vBytes">0 B</div></div>
+            <div class="vbox"><div class="k">Guest Result (v0/rax)</div><div class="v v-cyan" id="vResult">0x0</div></div>
+          </div>
+
+          <div class="split">
+            <div>
+              <div class="card-title"><span>AnvilIR v1 Input Bytecode</span><span id="irTag" style="color:var(--muted)">—</span></div>
+              <pre id="irView"></pre>
+            </div>
+            <div>
+              <div class="card-title"><span>Emitted Native x86-64 Assembly (Intel)</span><span style="color:var(--muted)">1:1 Reg Alloc</span></div>
+              <pre id="x86View"></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Raw Emitted x86-64 Machine-Code Bytes (Pre-mprotect RX Buffer)</span><span id="hexNote" style="color:var(--muted)">Scanning for 0F05 / 0F34 / CD80</span></div>
+          <div class="hex-strip" id="hexStrip"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Virtual Address-Space W^X &amp; PROT_NONE Guard-Page Map</span><span style="color:var(--green)">/proc/self/maps: 0 rwxp</span></div>
+          <div class="mem-bar" id="memBar">
+            <div class="mem-seg seg-guard" id="segGuardLo"><strong>4 KiB GUARD (LO)</strong><br/>PROT_NONE (#PF)</div>
+            <div class="mem-seg seg-arena" id="segArena"><strong>64 KiB GUEST ARENA</strong><br/>r12 Base • RW (NX)</div>
+            <div class="mem-seg seg-guard" id="segGuardHi"><strong>4 KiB GUARD (HI)</strong><br/>PROT_NONE (#PF)</div>
+            <div class="mem-seg seg-jit" id="segJit"><strong>64 KiB JIT CODE</strong><br/>RW &rarr; R-X (Strict W^X)</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+  (function() {
+    const REG_NAMES = ['rax','rbx','rcx','rdx','rsi','rdi','r8','r9'];
+    const REG_LOW3  = [0, 3, 1, 2, 6, 7, 0, 1];
+    const REG_REX   = [0, 0, 0, 0, 0, 0, 1, 1];
+
+    function u32le(v) {
+      v = v >>> 0;
+      return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+    }
+    function immHasGadget(v) {
+      v = v >>> 0;
+      for (let i = 0; i < 4; i++) {
+        const b = (v >>> (i * 8)) & 255;
+        if (b === 0x0F || b === 0xCD || b === 0xC3) return true;
+      }
+      return false;
+    }
+    function pickSafeKey(imm, seed) {
+      let k = (seed >>> 0) || 0x5A3C9617;
+      for (let guard = 0; guard < 1024; guard++) {
+        if (!immHasGadget(k) && !immHasGadget((imm ^ k) >>> 0)) return k >>> 0;
+        k = (Math.imul(k + 0x9E3779B9, 1) >>> 0);
+        k = (((k << 7) | (k >>> 25)) ^ 0x243F6A88) >>> 0;
+      }
+      return 0x5A3C9617;
+    }
+    function hex32(v) { return '0x' + (v >>> 0).toString(16).padStart(8, '0'); }
+    function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    const PRESETS = [
+      { id:'ATK-01', atk:true, name:'Forged Unknown Opcode 0xFF', desc:'Rejected pre-JIT by src/verify.s',
+        ir:['[0] 0xFF v0, v0, 0','[1] HALT'], verifyErr:'TRAP_VERIFY_OPCODE (Pre-JIT)', focus:'none', result:'0x0' },
+      { id:'ATK-02', atk:true, name:'Out-of-Bounds Jump PC=999', desc:'Rejected pre-JIT by src/verify.s',
+        ir:['[0] JMP target=999','[1] HALT'], verifyErr:'TRAP_VERIFY_BOUNDS (Pre-JIT)', focus:'none', result:'0x0' },
+      { id:'ATK-03', atk:true, name:'64-Bit Wraparound Load [0 - 8]', desc:'Blocked by inline SFI cmp r10, 0xFFF8; ja',
+        ops:[{op:'MOVI',vd:1,imm:0},{op:'LOAD64',vd:0,vs:1,imm:-8},{op:'HALT'}],
+        verdict:'TRAP_OOB_MEMORY (Inline SFI)', focus:'arena', result:'0x0' },
+      { id:'ATK-04', atk:true, name:'Arena Upper Overrun [65532]', desc:'Blocked by inline SFI bounds guard',
+        ops:[{op:'MOVI',vd:1,imm:65532},{op:'MOVI',vd:2,imm:0x41414141},{op:'STORE64',vd:1,vs:2,imm:0},{op:'HALT'}],
+        verdict:'TRAP_OOB_MEMORY (Inline SFI)', focus:'arena', result:'0x0' },
+      { id:'ATK-05', atk:true, name:'PROT_NONE Guard-Page Touch', desc:'Live #PF SIGSEGV caught by rt_sigaction',
+        ops:[{op:'GUARD_PROBE'},{op:'HALT'}],
+        verdict:'TRAP_HARDWARE_SIGSEGV (rt_sigaction)', focus:'guard', result:'0x0' },
+      { id:'ATK-06', atk:true, name:'Hardware Native idiv / 0', desc:'Live #DE SIGFPE caught by rt_sigaction',
+        ops:[{op:'MOVI',vd:0,imm:42},{op:'MOVI',vd:1,imm:0},{op:'DIV',vd:0,vs:1},{op:'HALT'}],
+        verdict:'TRAP_HARDWARE_SIGFPE (rt_sigaction)', focus:'jit', result:'0x0' },
+      { id:'ATK-07', atk:true, name:'Infinite Loop Algorithmic DoS', desc:'Preempted by back-edge dec r14; jz',
+        ops:[{op:'ADDI',vd:0,imm:1},{op:'JMP',target:0,back:true},{op:'HALT'}],
+        verdict:'TRAP_OUT_OF_GAS (Back-Edge Gas)', focus:'jit', result:'0x0' },
+      { id:'ATK-08', atk:true, name:'JIT-Spray 0F05 & CD80 Smuggling', desc:'Toggle Constant Blinding to watch 0f 05 vanish!',
+        ops:[{op:'MOVI',vd:0,imm:0x9090050F},{op:'MOVI',vd:1,imm:0x909080CD},{op:'XOR',vd:0,vs:1},{op:'HALT'}],
+        verdict:'DEFEATED (Blinded 0 Gadgets)', focus:'jit', result:'0x000085c2' },
+      { id:'ATK-09', atk:true, name:'Unauthorized Hostcall 0x10 + W^X', desc:'Blocked by capability bitmask r15 + 0 RWX',
+        ops:[{op:'HCALL',imm:0x10},{op:'HALT'}],
+        verdict:'TRAP_CAP_DENIED + 0 RWX', focus:'jit', result:'0x0' },
+      { id:'ATK-10', atk:true, name:'Forked seccomp-BPF Escape Probe', desc:'SYS_openat("/etc/passwd") -> Kernel SIGSYS (31)',
+        ir:['[BPF 0] ld [4]           ; seccomp_data.arch','[BPF 1] jeq 0xc000003e   ; AUDIT_ARCH_X86_64','[BPF 3] ld [0]           ; seccomp_data.nr','[BPF 4..8] allow {write,rt_sigreturn,exit,exit_group,brk}','[BPF 9] ret KILL_PROCESS ; SIGSYS (31) on openat!'],
+        verifyErr:'KILLED BY KERNEL: SIGSYS (31)', focus:'none', result:'0x0' },
+      { id:'CLN-01', atk:false, name:'Fibonacci(40) Native x86-64 Loop', desc:'Exact result: 102,334,155 (0 traps)',
+        ops:[{op:'MOVI',vd:0,imm:0},{op:'MOVI',vd:1,imm:1},{op:'MOVI',vd:2,imm:0},{op:'MOVI',vd:3,imm:40},{op:'ADD',vd:4,vs:1},{op:'JMP',target:4,back:true},{op:'HALT'}],
+        verdict:'CLEAN PASS (TRAP_OK)', focus:'jit', result:'102334155 (0x6197ecb)' },
+      { id:'CLN-02', atk:false, name:'Sum-of-Squares(1..100)', desc:'Native imul r64, r64 loop == 338,350',
+        ops:[{op:'MOVI',vd:0,imm:0},{op:'MOVI',vd:1,imm:1},{op:'IMUL',vd:3,vs:1},{op:'ADD',vd:0,vs:3},{op:'JMP',target:2,back:true},{op:'HALT'}],
+        verdict:'CLEAN PASS (TRAP_OK)', focus:'jit', result:'338350 (0x529ae)' },
+      { id:'CLN-03', atk:false, name:'64x SFI Arena Store + Load Sum', desc:'Valid [r12+r10] writes & reads == 2,016',
+        ops:[{op:'MOVI',vd:1,imm:64},{op:'STORE64',vd:3,vs:1,imm:0},{op:'LOAD64',vd:4,vs:3,imm:0},{op:'ADD',vd:0,vs:4},{op:'HALT'}],
+        verdict:'CLEAN PASS (TRAP_OK)', focus:'arena', result:'2016 (0x7e0)' },
+      { id:'CLN-04', atk:false, name:'Authorized HCALL + Hardware idiv', desc:'Cap 0x01 granted + 10000 / 25 == 400',
+        ops:[{op:'HCALL',imm:0x01},{op:'MOVI',vd:0,imm:10000},{op:'MOVI',vd:1,imm:25},{op:'DIV',vd:0,vs:1},{op:'HALT'}],
+        verdict:'CLEAN PASS (TRAP_OK)', focus:'jit', result:'400 (0x190)' },
+    ];
+
+    let activeIdx = 7; // Default to ATK-08 (JIT-Spray Constant Blinding!) for immediate wow factor
+    let seed = 0xAE837E8E;
+
+    function compileOps(ops, blind) {
+      const bytes = [];
+      const kinds = []; // 'norm' | 'blind'
+      const lines = [];
+      let lastKey = 0;
+
+      function emit(arr, asmHtml, kind='norm') {
+        const off = bytes.length.toString(16).padStart(2, '0');
+        arr.forEach(b => { bytes.push(b & 255); kinds.push(kind); });
+        lines.push(`<span class="asm-line"><span style="color:#475569">${off}:</span> ${asmHtml}</span>`);
+      }
+
+      for (const ins of ops) {
+        if (ins.op === 'MOVI') {
+          const r = REG_NAMES[ins.vd], rex = 0x48 | REG_REX[ins.vd], rm = 0xC0 | REG_LOW3[ins.vd];
+          const imm = ins.imm >>> 0;
+          if (imm === 0 && blind) {
+            emit([0x31, 0xC0 | (REG_LOW3[ins.vd]<<3) | REG_LOW3[ins.vd]], `xor ${r.replace('r','e')}, ${r.replace('r','e')}`);
+          } else if (blind) {
+            const k = pickSafeKey(imm, seed ^ (ins.vd * 0x1337));
+            lastKey = k;
+            const bval = (imm ^ k) >>> 0;
+            emit([rex, 0xC7, rm, ...u32le(bval)], `<span class="asm-blind">mov ${r}, ${hex32(bval)}  ; blinded (imm ^ K)</span>`, 'blind');
+            emit([rex, 0x81, 0xF0 | REG_LOW3[ins.vd], ...u32le(k)], `<span class="asm-blind">xor ${r}, ${hex32(k)}  ; unblind at runtime</span>`, 'blind');
+          } else {
+            const isBad = immHasGadget(imm);
+            emit([rex, 0xC7, rm, ...u32le(imm)], isBad ? `<span class="asm-bad">mov ${r}, ${hex32(imm)}  ; UNBLINDED JIT-SPRAY!</span>` : `mov ${r}, ${hex32(imm)}`);
+          }
+        } else if (ins.op === 'XOR' || ins.op === 'ADD') {
+          const opc = ins.op === 'XOR' ? 0x31 : 0x01;
+          const rex = 0x48 | (REG_REX[ins.vs]<<2) | REG_REX[ins.vd];
+          emit([rex, opc, 0xC0 | (REG_LOW3[ins.vs]<<3) | REG_LOW3[ins.vd]], `${ins.op.toLowerCase()} ${REG_NAMES[ins.vd]}, ${REG_NAMES[ins.vs]}`);
+        } else if (ins.op === 'IMUL') {
+          const rex = 0x48 | (REG_REX[ins.vd]<<2) | REG_REX[ins.vs];
+          emit([rex, 0x0F, 0xAF, 0xC0 | (REG_LOW3[ins.vd]<<3) | REG_LOW3[ins.vs]], `imul ${REG_NAMES[ins.vd]}, ${REG_NAMES[ins.vs]}`);
+        } else if (ins.op === 'ADDI') {
+          const rex = 0x48 | REG_REX[ins.vd];
+          emit([rex, 0x81, 0xC0 | REG_LOW3[ins.vd], ...u32le(ins.imm)], `add ${REG_NAMES[ins.vd]}, ${ins.imm}`);
+        } else if (ins.op === 'LOAD64' || ins.op === 'STORE64') {
+          const areg = ins.op === 'LOAD64' ? ins.vs : ins.vd;
+          emit([0x49 | (REG_REX[areg]<<2), 0x89, 0xC2 | (REG_LOW3[areg]<<3)], `<span class="asm-sfi">mov r10, ${REG_NAMES[areg]}</span>`);
+          if (ins.imm) emit([0x49, 0x81, 0xC2, ...u32le(ins.imm)], `<span class="asm-sfi">add r10, ${ins.imm}</span>`);
+          emit([0x49, 0x81, 0xFA, 0xF8, 0xFF, 0x00, 0x00, 0x0F, 0x87, 0x10, 0x00, 0x00, 0x00], `<span class="asm-sfi">cmp r10, 0xFFF8 ; ja trap_oob  ; inline SFI</span>`);
+          const vreg = ins.op === 'LOAD64' ? ins.vd : ins.vs;
+          const opc = ins.op === 'LOAD64' ? 0x8B : 0x89;
+          emit([0x4B | (REG_REX[vreg]<<2), opc, (REG_LOW3[vreg]<<3) | 4, 0x14], ins.op === 'LOAD64' ? `mov ${REG_NAMES[vreg]}, [r12 + r10]` : `mov [r12 + r10], ${REG_NAMES[vreg]}`);
+        } else if (ins.op === 'GUARD_PROBE') {
+          emit([0x49, 0x8B, 0x44, 0x24, 0xF0], `<span class="asm-bad">mov rax, [r12 - 16]  ; hits PROT_NONE guard -> #PF!</span>`);
+        } else if (ins.op === 'DIV') {
+          emit([0x48, 0x99, 0x49, 0xF7, 0xFB], `<span class="asm-bad">cqo ; idiv r11  ; hardware #DE if divisor==0</span>`);
+        } else if (ins.op === 'JMP') {
+          if (ins.back) emit([0x49, 0xFF, 0xCE, 0x0F, 0x84, 0x0D, 0x00, 0x00, 0x00], `<span class="asm-gas">dec r14 ; jz trap_gas  ; back-edge gas meter</span>`);
+          emit([0xE9, 0xF0, 0xFF, 0xFF, 0xFF], `jmp pc_${ins.target}`);
+        } else if (ins.op === 'HCALL') {
+          emit([0x41, 0xBA, ...u32le(ins.imm), 0x4D, 0x85, 0xD7, 0x0F, 0x84, 0x12, 0x00, 0x00, 0x00], `<span class="asm-sfi">mov r10d, ${hex32(ins.imm)} ; test r15, r10 ; jz trap_cap</span>`);
+        } else if (ins.op === 'HALT') {
+          emit([0x48, 0x89, 0xC2, 0x31, 0xC0, 0xC3], `mov rdx, rax ; xor eax, eax ; ret`);
+        }
+      }
+      // Trap stubs
+      emit([0xB8, 0x03, 0x00, 0x00, 0x00, 0x31, 0xD2, 0xC3], `<span style="color:#64748b">trap_oob: mov eax, 3 ; xor edx, edx ; ret</span>`);
+      emit([0xB8, 0x04, 0x00, 0x00, 0x00, 0x31, 0xD2, 0xC3], `<span style="color:#64748b">trap_gas: mov eax, 4 ; xor edx, edx ; ret</span>`);
+      emit([0xB8, 0x08, 0x00, 0x00, 0x00, 0x31, 0xD2, 0xC3], `<span style="color:#64748b">trap_cap: mov eax, 8 ; xor edx, edx ; ret</span>`);
+
+      // Run codescan.s gadget detector (0F 05, 0F 34, CD 80)
+      const gadgetPos = new Set();
+      let gCount = 0;
+      for (let i = 0; i + 1 < bytes.length; i++) {
+        const w = bytes[i] | (bytes[i+1] << 8);
+        if (w === 0x050F || w === 0x340F || w === 0x80CD) {
+          gCount++;
+          gadgetPos.add(i); gadgetPos.add(i+1);
+        }
+      }
+      return { bytes, kinds, lines, gCount, gadgetPos, lastKey };
+    }
+
+    function render() {
+      const p = PRESETS[activeIdx];
+      const blind = document.getElementById('blindToggle').checked;
+      document.getElementById('irTag').textContent = p.id;
+      document.getElementById('vResult').textContent = p.result;
+
+      ['segGuardLo','segArena','segGuardHi','segJit'].forEach(id => document.getElementById(id).classList.remove('seg-hit'));
+      if (p.focus === 'guard') document.getElementById('segGuardLo').classList.add('seg-hit');
+      else if (p.focus === 'arena' && p.atk) document.getElementById('segArena').classList.add('seg-hit');
+
+      if (p.verifyErr) {
+        document.getElementById('irView').textContent = p.ir.join('\n');
+        document.getElementById('x86View').innerHTML = '<span class="asm-bad">; No JIT machine code emitted — blocked at ' + esc(p.verifyErr) + '</span>';
+        document.getElementById('hexStrip').innerHTML = '<span class="hb">(0 bytes emitted — halted prior to RX codegen)</span>';
+        const vs = document.getElementById('vStatus');
+        vs.textContent = p.verifyErr; vs.className = 'v v-ok';
+        document.getElementById('vGadgets').textContent = '0 gadgets';
+        document.getElementById('vGadgets').className = 'v v-ok';
+        document.getElementById('vBytes').textContent = '0 B';
+        document.getElementById('cookieLbl').textContent = 'Cookie K = N/A';
+        return;
+      }
+
+      // Format AnvilIR view
+      document.getElementById('irView').textContent = p.ops.map((o, i) => {
+        if (o.op === 'MOVI') return `[${i}] MOVI v${o.vd}, ${o.imm >= 0 ? hex32(o.imm) : o.imm}`;
+        if (o.op === 'LOAD64') return `[${i}] LOAD64 v${o.vd}, [v${o.vs} ${o.imm >= 0 ? '+ ' + o.imm : '- ' + (-o.imm)}]`;
+        if (o.op === 'STORE64') return `[${i}] STORE64 [v${o.vd} + ${o.imm}], v${o.vs}`;
+        if (o.op === 'JMP') return `[${i}] JMP pc_${o.target}${o.back ? '  ; back-edge' : ''}`;
+        if (o.op === 'HCALL') return `[${i}] HCALL cap=${hex32(o.imm)}`;
+        if (o.op === 'GUARD_PROBE') return `[${i}] GUARD_PROBE [r12 - 16]`;
+        if (o.op === 'HALT') return `[${i}] HALT`;
+        if (o.op === 'ADDI') return `[${i}] ADDI v${o.vd}, ${o.imm}`;
+        return `[${i}] ${o.op} v${o.vd}, v${o.vs}`;
+      }).join('\n');
+
+      const out = compileOps(p.ops, blind);
+      document.getElementById('x86View').innerHTML = out.lines.join('');
+      document.getElementById('vBytes').textContent = out.bytes.length + ' B';
+      document.getElementById('cookieLbl').textContent = blind && out.lastKey ? ('Cookie K = ' + hex32(out.lastKey)) : 'Blinding OFF (UNSAFE)';
+
+      const vg = document.getElementById('vGadgets');
+      vg.textContent = out.gCount + (out.gCount === 1 ? ' gadget' : ' gadgets');
+      vg.className = 'v ' + (out.gCount > 0 ? 'v-red' : 'v-ok');
+
+      const vs = document.getElementById('vStatus');
+      if (out.gCount > 0) {
+        vs.textContent = 'BLOCKED BY CODESCAN (' + out.gCount + ' GADGETS)';
+        vs.className = 'v v-red';
+      } else {
+        vs.textContent = p.verdict;
+        vs.className = 'v v-ok';
+      }
+
+      document.getElementById('hexStrip').innerHTML = out.bytes.map((b, idx) => {
+        const cls = out.gadgetPos.has(idx) ? 'gadget' : (out.kinds[idx] === 'blind' ? 'blind' : '');
+        return `<span class="hb ${cls}">${b.toString(16).padStart(2,'0')}</span>`;
+      }).join('');
+    }
+
+    const listEl = document.getElementById('presetList');
+    PRESETS.forEach((p, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'preset-btn' + (i === activeIdx ? ' active' : '');
+      btn.innerHTML = `<span class="pid ${p.atk?'pid-atk':'pid-cln'}">${p.id}</span><strong>${esc(p.name)}</strong><span class="pdesc">${esc(p.desc)}</span>`;
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeIdx = i;
+        render();
+      });
+      listEl.appendChild(btn);
+    });
+
+    document.getElementById('blindToggle').addEventListener('change', render);
+    document.getElementById('rerollBtn').addEventListener('click', () => {
+      seed = ((Math.random() * 0xFFFFFFFF) >>> 0) || 0x31415926;
+      render();
+    });
+    render();
+  })();
+  </script>
+</body>
+</html>
