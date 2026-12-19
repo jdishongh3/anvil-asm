@@ -14,7 +14,7 @@
     .eyebrow { font-family:monospace; font-size:.76rem; color:#fda4af; text-transform:uppercase; letter-spacing:.08em; }
     h1 { margin:.35rem 0 .45rem; font-size:1.95rem; letter-spacing:-.02em; }
     .sub { color:var(--muted); max-width:860px; margin-bottom:1.8rem; }
-    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:.95rem; margin-bottom:1.8rem; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:.85rem; margin-bottom:1.8rem; }
     .kpi { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:1.05rem 1.15rem; }
     .kpi .k { font-family:monospace; font-size:.7rem; color:var(--muted); text-transform:uppercase; }
     .kpi .v { font-family:monospace; font-size:1.42rem; font-weight:700; color:var(--green); margin-top:.2rem; }
@@ -36,7 +36,7 @@
   <main class="wrap">
     <div class="eyebrow">anvil-asm v1.0.0 &bull; 100% Pure x86-64 Assembly &bull; Hardware Telemetry &amp; Breakout Report</div>
     <h1>15.9 KB Zero-Libc Native x86-64 JIT, W^X &amp; seccomp-BPF Verification Report</h1>
-    <p class="sub">Measured directly from the stripped static <code>./anvil</code> ELF64 binary on Linux x86-64 (`as --64` + `ld -static -nostdlib -z noexecstack`). Verifies 10/10 breakout defenses, 4/4 benign native workloads, live <code>/proc/self/maps</code> W^X compliance, and <code>rdtsc</code> throughput.</p>
+    <p class="sub">Measured directly from the stripped static <code>./anvil</code> ELF64 binary on Linux x86-64 (<code>as --64</code> + <code>ld -static -nostdlib -z noexecstack</code>). Verifies 10/10 breakout defenses, 4/4 benign native workloads, live <code>/proc/self/maps</code> W^X compliance, and <code>rdtsc</code> throughput.</p>
 
     <div class="kpis">
       <div class="kpi"><div class="k">Stripped ELF Size</div><div class="v cyan">16,280 B</div></div>

@@ -39,7 +39,7 @@
     .vbar { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:.7rem; margin-bottom:1rem; }
     .vbox { background:#080e1a; border:1px solid var(--border); border-radius:10px; padding:.72rem .88rem; }
     .vbox .k { font-family:var(--mono); font-size:.67rem; color:var(--muted); text-transform:uppercase; }
-    .vbox .v { font-family:var(--mono); font-size:1rem; font-weight:700; margin-top:.2rem; }
+    .vbox .v { font-family:var(--mono); font-size:.9rem; font-weight:700; margin-top:.2rem; overflow-wrap:anywhere; }
     .v-ok { color:var(--green); }
     .v-red { color:var(--red); }
     .v-cyan { color:var(--cyan); }
@@ -327,7 +327,9 @@
       const out = compileOps(p.ops, blind);
       document.getElementById('x86View').innerHTML = out.lines.join('');
       document.getElementById('vBytes').textContent = out.bytes.length + ' B';
-      document.getElementById('cookieLbl').textContent = blind && out.lastKey ? ('Cookie K = ' + hex32(out.lastKey)) : 'Blinding OFF (UNSAFE)';
+      document.getElementById('cookieLbl').textContent = blind
+        ? (out.lastKey ? ('Cookie K = ' + hex32(out.lastKey)) : 'Blinding ON (no imm32)')
+        : 'Blinding OFF (UNSAFE)';
 
       const vg = document.getElementById('vGadgets');
       vg.textContent = out.gCount + (out.gCount === 1 ? ' gadget' : ' gadgets');
